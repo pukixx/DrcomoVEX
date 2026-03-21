@@ -43,6 +43,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -1189,7 +1190,10 @@ public class RefactoredVariablesManager {
 
             boolean pass;
             try {
-                if (!allowPapi && resolved.contains("%")) {
+                Boolean simpleResult = evaluateSimpleBooleanCondition(resolved);
+                if (simpleResult != null) {
+                    pass = simpleResult;
+                } else if (!allowPapi && resolved.contains("%")) {
                     logger.debug("异步操作跳过含 PAPI 的条件评估: " + variable.getKey());
                     pass = false;
                 } else {
@@ -1237,6 +1241,17 @@ public class RefactoredVariablesManager {
                 return false;
             }
             try {
+                Boolean simpleResult = evaluateSimpleBooleanCondition(resolved);
+                if (simpleResult != null) {
+                    if (allowPapi && player != null) {
+                        cacheConditionResult(player, cond, simpleResult);
+                    }
+                    if (!simpleResult) {
+                        return false;
+                    }
+                    continue;
+                }
+
                 if (!allowPapi && resolved.contains("%")) {
                     // 异步路径下无法评估 PAPI 条件时，尝试从缓存获取结果
                     // 如果缓存中有该玩家+条件的匹配结果，使用缓存；否则保守返回 true（不做破坏性回退）
@@ -1276,6 +1291,85 @@ public class RefactoredVariablesManager {
      * 条件评估结果缓存：玩家 UUID -> (条件表达式 -> 评估结果)
      * 使用 Caffeine 缓存，自动过期以避免权限变更后的不一致
      */
+    /**
+     * 兼容无比较符的简单布尔条件。
+     * 典型场景是权限类占位符直接返回 yes/no、on/off、enabled/disabled。
+     *
+     * @return
+     * - true / false: 已完成简单条件解释
+     * - null: 不是简单条件，交给通用解析器处理
+     */
+    private Boolean evaluateSimpleBooleanCondition(String expression) {
+        if (expression == null) {
+            return Boolean.FALSE;
+        }
+
+        String trimmed = expression.trim();
+        if (trimmed.isEmpty()) {
+            return Boolean.FALSE;
+        }
+
+        if (containsConditionOperators(trimmed)) {
+            return null;
+        }
+
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        switch (lower) {
+            case "true":
+            case "yes":
+            case "y":
+            case "on":
+            case "enabled":
+            case "enable":
+            case "allow":
+            case "allowed":
+                return Boolean.TRUE;
+            case "false":
+            case "no":
+            case "n":
+            case "off":
+            case "disabled":
+            case "disable":
+            case "deny":
+            case "denied":
+            case "null":
+            case "none":
+                return Boolean.FALSE;
+            default:
+                break;
+        }
+
+        Double number = parseDoubleSafe(trimmed);
+        if (number != null) {
+            return Math.abs(number) > 1.0E-9D;
+        }
+        return Boolean.FALSE;
+    }
+
+    /**
+     * 判断条件是否已经包含显式比较或逻辑运算。
+     * 包含时应交给通用条件解析器，避免误把复杂表达式当成单个布尔值。
+     */
+    private boolean containsConditionOperators(String expression) {
+        if (expression == null || expression.isEmpty()) {
+            return false;
+        }
+        return expression.contains("&&")
+                || expression.contains("||")
+                || expression.contains(">=")
+                || expression.contains("<=")
+                || expression.contains("==")
+                || expression.contains("!=")
+                || expression.contains("=>")
+                || expression.contains("=<")
+                || expression.contains("<>")
+                || expression.contains("=!")
+                || expression.contains(">>")
+                || expression.contains("<<")
+                || expression.contains("(")
+                || expression.contains(")");
+    }
+
     private final com.github.benmanes.caffeine.cache.Cache<String, Boolean> conditionResultCache =
             com.github.benmanes.caffeine.cache.Caffeine.newBuilder()
                     .maximumSize(10000)

@@ -30,7 +30,7 @@ import org.bukkit.Bukkit;
  * 动态表达式计算、周期性重置和全能指令操作。
  * 
  * @author BaiMo
- * @version 1.0.0
+ * @version 1.0.1
  */
 public class DrcomoVEX extends JavaPlugin {
     
@@ -117,7 +117,7 @@ public class DrcomoVEX extends JavaPlugin {
         }
 
         logger.info("DrcomoVEX 变量扩展系统已成功启动！");
-        logger.info("版本: 1.0.0 (代号: 直觉)");
+        logger.info("版本: 1.0.1 (代号: 直觉)");
         logger.info("感谢使用 DrcomoVEX - 让变量管理变得直观而强大！");
     }
     
