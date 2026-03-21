@@ -1,0 +1,70 @@
+# ================================================================
+# 黑市变量定义
+# 说明：
+# - 本文件中的变量均为玩家变量
+# - 类型均为整数
+# - 默认下限为 0
+# - 除特殊说明外，不设置上限
+# ================================================================
+
+variables:
+  heishi_wyhj:
+    name: "无魇徽记"
+    scope: "player"
+    type: "INT"
+    initial: 0
+    min: 0
+
+  heishi_wyhjxh:
+    name: "无魇徽记消耗"
+    scope: "player"
+    type: "INT"
+    initial: 0
+    min: 0
+
+  heishi_hshb:
+    name: "黑市货币"
+    scope: "player"
+    type: "INT"
+    initial: 0
+    min: 0
+
+  heishi_free:
+    name: "黑市免单触发次数"
+    scope: "player"
+    type: "INT"
+    initial: 0
+    min: 0
+    cycle: "daily"
+    limitations:
+      strict-initial-mode: true
+    groups:
+      - name: "黑市特权满级"
+        priority: 500
+        conditions:
+          - "%player_has_permission_heishi.pro.lv.max%"
+        initial: 5
+
+      - name: "黑市特权四级"
+        priority: 400
+        conditions:
+          - "%player_has_permission_heishi.pro.lv.4%"
+        initial: 4
+
+      - name: "黑市特权三级"
+        priority: 300
+        conditions:
+          - "%player_has_permission_heishi.pro.lv.3%"
+        initial: 3
+
+      - name: "黑市特权二级"
+        priority: 200
+        conditions:
+          - "%player_has_permission_heishi.pro.lv.2%"
+        initial: 2
+
+      - name: "黑市特权一级"
+        priority: 100
+        conditions:
+          - "%player_has_permission_heishi.pro.lv.1%"
+        initial: 1
