@@ -86,11 +86,11 @@ settings:
 
 ## 更新说明
 
-### 1.2.1
+### 1.2.2
 
-- 修复条件和参数组对权限类占位符的布尔判定，兼容 yes/no、on/off、enabled/disabled
-- 修复基于权限的 groups.max 上限在 /vex player add|set 场景中不生效的问题
-- 将插件版本提升到 1.2.1
+- 修复纯权限占位符条件先被按普通字符串判定，导致 groups.max 不生效的问题
+- 条件评估改为先解析 PAPI，再兼容 yes/no、on/off、enabled/disabled 这类布尔返回值
+- 将插件版本提升到 1.2.2
 
 ### 1.2.0
 

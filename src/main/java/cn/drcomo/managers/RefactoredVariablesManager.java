@@ -1192,14 +1192,15 @@ public class RefactoredVariablesManager {
 
             boolean pass;
             try {
-                Boolean simpleResult = evaluateSimpleBooleanCondition(resolved);
+                String prepared = prepareConditionExpression(player, resolved, allowPapi);
+                Boolean simpleResult = evaluateSimpleBooleanCondition(prepared);
                 if (simpleResult != null) {
                     pass = simpleResult;
                 } else if (!allowPapi && resolved.contains("%")) {
                     logger.debug("异步操作跳过含 PAPI 的条件评估: " + variable.getKey());
                     pass = false;
                 } else {
-                    pass = conditionEvaluator.parse(allowPapi ? toOnlinePlayer(player) : null, resolved);
+                    pass = conditionEvaluator.parse(allowPapi ? toOnlinePlayer(player) : null, prepared);
                 }
             } catch (Exception e) {
                 logger.debug("变量条件解析异常: key=" + variable.getKey() + ", 条件#" + idx + " => 异常: " + e.getMessage());
@@ -1243,7 +1244,8 @@ public class RefactoredVariablesManager {
                 return false;
             }
             try {
-                Boolean simpleResult = evaluateSimpleBooleanCondition(resolved);
+                String prepared = prepareConditionExpression(player, resolved, allowPapi);
+                Boolean simpleResult = evaluateSimpleBooleanCondition(prepared);
                 if (simpleResult != null) {
                     if (allowPapi && player != null) {
                         cacheConditionResult(player, cond, simpleResult);
@@ -1271,7 +1273,7 @@ public class RefactoredVariablesManager {
                     logger.debug("异步路径跳过 PAPI 条件评估（保守通过）: " + cond);
                     continue;
                 }
-                boolean result = conditionEvaluator.parse(allowPapi ? onlinePlayer : null, resolved);
+                boolean result = conditionEvaluator.parse(allowPapi ? onlinePlayer : null, prepared);
                 // 缓存主线程评估结果，供异步路径使用
                 if (allowPapi && player != null) {
                     cacheConditionResult(player, cond, result);
@@ -1311,6 +1313,10 @@ public class RefactoredVariablesManager {
             return Boolean.FALSE;
         }
 
+        if (trimmed.contains("%")) {
+            return null;
+        }
+
         if (containsConditionOperators(trimmed)) {
             return null;
         }
@@ -1346,6 +1352,28 @@ public class RefactoredVariablesManager {
             return Math.abs(number) > 1.0E-9D;
         }
         return Boolean.FALSE;
+    }
+
+    /**
+     * 条件评估前预解析 PAPI 占位符。
+     * 这样像 `%player_has_permission_xxx%` 这类纯布尔占位符，后续才能按 true/false、yes/no 正确判断。
+     */
+    private String prepareConditionExpression(OfflinePlayer player, String expression, boolean allowPapi) {
+        if (!allowPapi || expression == null || !expression.contains("%")) {
+            return expression;
+        }
+
+        Player onlinePlayer = toOnlinePlayer(player);
+        if (onlinePlayer == null || placeholderUtil == null) {
+            return expression;
+        }
+
+        try {
+            return placeholderUtil.parse(onlinePlayer, expression);
+        } catch (Exception e) {
+            logger.debug("PAPI 条件预解析失败: " + e.getMessage());
+            return expression;
+        }
     }
 
     /**
