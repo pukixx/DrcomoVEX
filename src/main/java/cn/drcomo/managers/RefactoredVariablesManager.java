@@ -1863,17 +1863,19 @@ public class RefactoredVariablesManager {
     private void updateMemoryAndInvalidate(OfflinePlayer player, Variable variable, String value,
                                            PlayerVariableChangeEvent.ChangeReason reason) {
         boolean persist = variable.getLimitations() == null || variable.getLimitations().isPersistable();
+        String storedValue = normalizeStoredValueForWrite(variable, value);
         String oldValue = null;
 
         if (variable.isPlayerScoped() && player != null) {
             // 获取旧值
             VariableValue oldVarValue = memoryStorage.getPlayerVariable(player.getUniqueId(), variable.getKey());
             if (oldVarValue != null) {
-                oldValue = oldVarValue.getValue();
+                oldValue = oldVarValue.getActualValue();
             }
 
-            memoryStorage.setPlayerVariable(player.getUniqueId(), variable.getKey(), value);
+            memoryStorage.setPlayerVariable(player.getUniqueId(), variable.getKey(), storedValue);
             VariableValue latest = memoryStorage.getPlayerVariable(player.getUniqueId(), variable.getKey());
+            final String actualNewValue = latest != null ? latest.getActualValue() : value;
             final String broadcastValue = latest != null ? latest.getRawValue() : null;
             final long broadcastUpdatedAt = latest != null ? latest.getLastModified() : System.currentTimeMillis();
             final long broadcastFirstModifiedAt = latest != null ? latest.getFirstModifiedAt() : broadcastUpdatedAt;
@@ -1881,7 +1883,7 @@ public class RefactoredVariablesManager {
             // 关键变量审计日志（INFO 级别）
             if (isAuditKey(variable.getKey())) {
                 logger.info(buildAuditLine(
-                        "WRITE", player, variable.getKey(), oldValue, value,
+                        "WRITE", player, variable.getKey(), oldValue, actualNewValue,
                         reason != null ? reason.name() : "OTHER"));
             }
             if (!persist) {
@@ -1911,7 +1913,7 @@ public class RefactoredVariablesManager {
             invalidateCachesSafely(player, variable.getKey());
 
             // 触发玩家变量变更事件（异步）
-            firePlayerVariableChangeEvent(player, variable.getKey(), oldValue, value, reason);
+            firePlayerVariableChangeEvent(player, variable.getKey(), oldValue, actualNewValue, reason);
             emitLegacyCrossServerChangeEvent(
                     variable,
                     player,
@@ -1941,7 +1943,7 @@ public class RefactoredVariablesManager {
             }
 
         } else if (variable.isGlobal()) {
-            memoryStorage.setServerVariable(variable.getKey(), value);
+            memoryStorage.setServerVariable(variable.getKey(), storedValue);
             VariableValue latest = memoryStorage.getServerVariable(variable.getKey());
             final String broadcastValue = latest != null ? latest.getRawValue() : null;
             final long broadcastUpdatedAt = latest != null ? latest.getLastModified() : System.currentTimeMillis();
@@ -1981,6 +1983,26 @@ public class RefactoredVariablesManager {
                 });
             }
         }
+    }
+
+    /**
+     * 严格初始值模式下，普通变量写回后仍需保持 strict 编码。
+     * 否则下一次读取会被误判为“尚未完成严格初始计算”，再次回退到权限初始值。
+     */
+    private String normalizeStoredValueForWrite(Variable variable, String value) {
+        if (variable == null || value == null) {
+            return value;
+        }
+        if (!variable.isStrictInitialMode()) {
+            return value;
+        }
+        if (isFormulaVariable(variable)) {
+            return value;
+        }
+        if (value.startsWith("STRICT:")) {
+            return value;
+        }
+        return "STRICT:" + value + ":" + System.currentTimeMillis();
     }
 
     // ======================== 审计日志相关 ========================
