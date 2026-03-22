@@ -68,3 +68,35 @@ variables:
         conditions:
           - "%player_has_permission_heishi.pro.lv.1%"
         initial: 1
+
+  heishi_mrmfsxcs:
+    name: "每日免费刷新次数（Lv.5）"
+    scope: "player"
+    type: "INT"
+    initial: 0
+    min: 0
+    cycle: "daily"
+    limitations:
+      strict-initial-mode: true
+    groups:
+      - name: "每日免费刷新次数-黑市特权满级"
+        priority: 500
+        conditions:
+          - "%player_has_permission_heishi.pro.lv.max%"
+        initial: 6
+
+  heishi_bdhmcs:
+    name: "绑定豁免次数（Lv.5）"
+    scope: "player"
+    type: "INT"
+    initial: 0
+    min: 0
+    cycle: "weekly"
+    limitations:
+      strict-initial-mode: true
+    groups:
+      - name: "绑定豁免次数-黑市特权满级"
+        priority: 500
+        conditions:
+          - "%player_has_permission_heishi.pro.lv.max%"
+        initial: 5
